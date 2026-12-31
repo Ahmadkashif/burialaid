@@ -11,6 +11,7 @@ const doc = Doc.parse({ ...blank, ...walter, first: "Stolen" });
  */
 export const cases: Record<string, { make: (p: Person) => Promise<string>; change?: unknown }> = {
   "/api/files/[id]": { make: async (p) => `/api/files/${(await p.ok("POST", "/api/files", upload("secret.pdf", pdf))).file.id}` },
+  "/api/files/[id]/for-good": { make: async (p) => `/api/files/${(await p.ok("POST", "/api/files", upload("secret.pdf", pdf))).file.id}/for-good` },
   "/api/families/[id]": { make: family, change: { version: 1, doc, closed: true } },
   "/api/families/[id]/changes": { make: async (p) => `${await family(p)}/changes` },
   "/api/families/[id]/print": { make: async (p) => `${await family(p)}/print`, change: { what: "family" } },
