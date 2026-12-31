@@ -236,6 +236,23 @@ test("wrong password says so", async ({ page }) => {
   await expect(page.getByRole("alert").filter({ hasText: "Invalid email or password" })).toBeVisible();
 });
 
+test("an owner removes a wrong scan for good after it was taken off", async ({ page }) => {
+  await signUp(page);
+  await page.evaluate(async () => {
+    const ask = async (path: string, method: string, body: unknown) => { const res = await fetch(path, body instanceof FormData ? { method, body } : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); if (!res.ok) throw new Error(`${path} ${res.status}`); return res.json(); };
+    const form = new FormData(); form.set("file", new File(["%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF"], "wrong-person.pdf", { type: "application/pdf" }));
+    const { file: { id: file } } = await ask("/api/files", "POST", form), { family: r } = await ask("/api/families", "POST", { first: "Walter", last: "Hale", died: "2026-11-10", state: "WI" }), url = `/api/families/${r.id}`;
+    const { family: held } = await ask(url, "PUT", { version: r.version, doc: { ...r.doc, papers: [{ name: "Death certificate", file }] } });
+    await ask(url, "PUT", { version: held.version, doc: { ...held.doc, papers: [] } });
+  });
+  await page.goto("/app/files"); await checkPage(page);
+  await page.getByRole("button", { name: "Remove for good" }).click();
+  await expect(page.getByText("Undo won't bring it back.")).toBeVisible(); await checkPage(page);
+  await page.getByRole("button", { name: "Yes, remove for good" }).click();
+  await expect(page.getByText("No papers yet.")).toBeVisible();
+  await page.goto("/app/history"); await expect(page.getByText("removed for good a scan")).toBeVisible();
+});
+
 test("every page is accessible and fits the screen", async ({ page }) => {
   test.setTimeout(120_000);
   for (const path of ["/", "/how-it-works", "/funds", "/funds/wisconsin", "/funds/indiana", "/funds/colorado", "/funds/pennsylvania", "/funds/massachusetts", "/funds/va", "/funds/social-security", "/pricing", "/method", "/help", "/contact", "/privacy", "/terms", "/sign-up", "/sign-in", "/forgot", "/reset", "/no-such-page"]) { await page.goto(path); await checkPage(page); }
