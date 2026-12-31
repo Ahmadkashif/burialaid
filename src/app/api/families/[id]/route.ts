@@ -2,7 +2,7 @@ import { z } from "zod";
 import { Doc } from "@/product/doc";
 import { getFamily, saveFamily } from "@/product/families";
 import { api } from "@/server/api";
-import { deleteFile } from "@/server/files";
+import { deleteFile, fileInUse } from "@/server/files";
 import { Oops } from "@/server/errors";
 
 const Change = z.object({ version: z.number().int(), doc: Doc });
@@ -27,6 +27,7 @@ export const PATCH = api(async ({ ws, params, body }) => {
 export const DELETE = api(({ ws, params }) => {
   const f = getFamily(ws.data, params.id);
   ws.data.remove("family", f.id);
-  for (const p of f.doc.papers) if (p.file && ws.data.find("file", p.file)) deleteFile(ws.id, p.file);
+  // Another record, or its Undo history, may hold the same scan.
+  for (const p of f.doc.papers) if (p.file && ws.data.find("file", p.file) && !fileInUse(ws.id, p.file)) deleteFile(ws.id, p.file);
   ws.record("family.deleted", f.name);
 });
