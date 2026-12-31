@@ -23,7 +23,7 @@ Burialaid, first version. Checked December 31, 2026. Port 5206.
 
 On December 31, 2026:
 
-- 152 unit and API tests pass. 14 browser runs pass (7 journeys, laptop and 360 px phone).
+- 154 unit and API tests pass. 14 browser runs pass (7 journeys, laptop and 360 px phone), run before usage data was switched off, a change that touches no screen.
 - Earlier the same day a clean copy after `npm ci` also passed, with the 144 tests there were then and the 14 browser runs, with the real blank forms and without them.
 - Benchmark: 10 of 10 of the agencies' worked examples, against 7 of 10 for the leaflet's amounts. The rules were written from the same manuals, so this shows correct reading, not a caseworker's decision.
 - Lighthouse on a phone profile: accessibility 100, best practices 100, search 100. Performance over five runs each: home page 98, 93, 100, 80, 84 (median 93); Wisconsin fund page 95, 95, 80, 97, 85 (median 95). The machine was busy with other builds the whole time (load 21 to 29), which is why the runs spread. We have no figure from a quiet machine yet.
