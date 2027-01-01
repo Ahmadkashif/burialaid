@@ -35,7 +35,7 @@ export function FamilyScreen({ family, home, today, link, messages, start, ask }
       {f.error && <p role="alert">{f.error} {f.state === "error" && <button type="button" className="linklike" onClick={() => void f.flush()}>Try saving again</button>}</p>}
       <div className="tabs" role="tablist" aria-label="This family" onKeyDown={keys}>{tabs.map(([t, name]) => <button key={t} id={`tab-${t}`} role="tab" type="button" aria-selected={tab === t} aria-controls="tab-panel" tabIndex={tab === t ? 0 : -1} onClick={() => go(t)}>{name}{t === "family" && fresh > 0 && ` (${fresh} new)`}</button>)}</div>
       <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} tabIndex={-1} style={{ outline: "none" }}>
-        {tab === "questions" && <Questions d={f.doc} change={f.change} next={() => go("bill")} />}
+        {tab === "questions" && <Questions d={f.doc} today={today} change={f.change} next={() => go("bill")} />}
         {tab === "bill" && <BillAndFunds d={f.doc} c={c} plan={plan} today={today} change={f.change} go={go} />}
         {tab === "details" && <Details d={f.doc} change={f.change} />}
         {tab === "print" && <Print id={family.id} d={f.doc} home={home} plan={plan} today={today} change={f.change} flush={f.flush} go={go} />}
