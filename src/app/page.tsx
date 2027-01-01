@@ -2,9 +2,12 @@ import Link from "next/link";
 import { Hero } from "@/client/hero";
 import { fundPages } from "@/site/funds";
 import { Site, Start } from "@/site/frame";
+import { addDays } from "@/engine/dates";
+import { today } from "@/server/zone";
 
 export const dynamic = "force-dynamic";
-const day = (ago = 0) => new Date(Date.now() - ago * 86400_000).toISOString().slice(0, 10);
+// A visitor has no workspace, so no zone of their own: this is the day in New York.
+const day = (ago = 0) => addDays(today({ id: "" }), -ago);
 
 export default function Home() {
   return (

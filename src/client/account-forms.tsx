@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { long } from "@/engine/dates";
 import { Field, Form } from "./form";
 import { send } from "./send";
 
@@ -132,16 +133,15 @@ export function UploadForm({ accept }: { accept: string }) {
   );
 }
 
-type Link = { url: string; expiresAt: string; openedAt: string | null } | null;
+export type ShareInfo = { url: string; until: string; opened: string | null } | null;
 /** Makes, shows, copies, renews and switches off the link to one record. */
-export function ShareLink({ kind, id, link: first }: { kind: string; id: string; link: Link }) {
+export function ShareLink({ kind, id, link: first }: { kind: string; id: string; link: ShareInfo }) {
   const [link, setLink] = useState(first);
   const [say, setSay] = useState("");
   const act = async (what: "make" | "renew" | "stop") => {
     setSay("");
-    try { setLink((await send<{ link: Link }>("/api/shares", { kind, id, do: what })).link); } catch (e) { setSay((e as Error).message); }
+    try { setLink((await send<{ link: ShareInfo }>("/api/shares", { kind, id, do: what })).link); } catch (e) { setSay((e as Error).message); }
   };
-  const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { dateStyle: "long", timeZone: "UTC" });
   const copy = async () => {
     try { await navigator.clipboard.writeText(link!.url); setSay("Copied."); } catch { setSay("Select the link and copy it."); }
   };
@@ -149,7 +149,7 @@ export function ShareLink({ kind, id, link: first }: { kind: string; id: string;
     <div data-part="share">
       {link
         ? <>
-          <p><code>{link.url}</code> <small>Works until {day(link.expiresAt)}. {link.openedAt ? `Last opened ${day(link.openedAt)}.` : "Not opened yet."}</small></p>
+          <p><code>{link.url}</code> <small>Works until {long(link.until)}. {link.opened ? `Last opened ${long(link.opened)}.` : "Not opened yet."}</small></p>
           <button type="button" onClick={copy}>Copy link</button> <button type="button" onClick={() => act("renew")}>Replace with a new link</button> <button type="button" onClick={() => act("stop")}>Switch off</button>
         </>
         : <button type="button" onClick={() => act("make")}>Make a link</button>}

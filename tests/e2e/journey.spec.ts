@@ -9,7 +9,8 @@ test.beforeEach(async ({ context }, info) => {
 });
 const saved = (page: Page) => expect(page.getByText("Saved", { exact: true })).toBeVisible();
 const tab = async (page: Page, name: string) => { await page.getByRole("tab", { name }).click(); await expect(page.getByRole("tab", { name })).toHaveAttribute("aria-selected", "true"); };
-const day = (ago: number) => new Date(Date.now() - ago * 86400_000).toISOString().slice(0, 10);
+/** The day here, which is where the browser is too. */
+const day = (ago: number) => { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate() - ago)).toISOString().slice(0, 10); };
 async function addFamily(page: Page, first: string, last: string, state = "WI") {
   await page.goto("/app/new");
   await page.getByLabel("First name of the person who died").fill(first);
@@ -156,6 +157,12 @@ test("invite a colleague, reset a password, export and delete", async ({ page, b
   await expect(theirs.getByRole("link", { name: "Ida Bell" })).toBeVisible();
   await theirs.goto("/app/settings");
   await expect(theirs.getByRole("button", { name: "Delete workspace" })).toHaveCount(0);
+  // The zone came from the browser when the workspace was made. Only an owner can change it.
+  const zone = page.getByRole("combobox", { name: "Time zone" });
+  await page.goto("/app/settings"); await expect(zone).toHaveValue(await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone));
+  await zone.selectOption("America/Los_Angeles"); await page.getByRole("button", { name: "Save time zone" }).click(); await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload(); await expect(zone).toHaveValue("America/Los_Angeles"); await theirs.reload();
+  await expect(theirs.getByText("Pacific. An owner can change it.")).toBeVisible(); await expect(theirs.getByRole("combobox", { name: "Time zone" })).toHaveCount(0);
   await other.close();
 
   await openMenu(page);
@@ -174,6 +181,8 @@ test("invite a colleague, reset a password, export and delete", async ({ page, b
 
   await page.goto("/app/history");
   await expect(page.getByText("Owner added a family Ida Bell")).toBeVisible();
+  await expect(page.getByText("Owner changed the time zone to America/Los_Angeles")).toBeVisible();
+  await expect(page.locator("time").first()).toHaveText(/^[A-Z][a-z]+ \d+, \d{4}, \d+:\d\d [AP]M P[SD]T$/);
   await page.goto("/app/settings");
   const zip = page.waitForEvent("download");
   await page.getByRole("link", { name: "Download everything" }).click();

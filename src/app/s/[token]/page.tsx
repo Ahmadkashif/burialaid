@@ -7,11 +7,12 @@ import { formsFor } from "@/product/forms";
 import { openSteps } from "@/product/steps";
 import { pageShare } from "@/server/page";
 import { scoped } from "@/server/scoped";
+import { today as dayIn } from "@/server/zone";
 
 export const metadata = quiet("A page for your family");
 export default async function Page({ params }: PageProps<"/s/[token]">) {
   const { token } = await params, { row, workspaceId, workspaceName } = await pageShare<FamilyRow>("family", token);
-  const d = readDoc(JSON.parse(row.doc)), today = new Date().toISOString().slice(0, 10), p = plan(toCase(d), today), home = getHome(scoped(workspaceId), workspaceId);
+  const d = readDoc(JSON.parse(row.doc)), today = dayIn({ id: workspaceId }), p = plan(toCase(d), today), home = getHome(scoped(workspaceId), workspaceId);
   const from = home.name || workspaceName, funds = p.funds.filter((f) => f.status !== "no" || f.decided), have = new Set(d.papers.map((x) => x.name));
   const papers = [...new Set(formsFor(d, home, p).filter((f) => f.id !== "ssa").flatMap((f) => f.papers))].filter((x) => /death certificate|DD214|discharge|insurance|prepaid|bank statement|receipt|letter from VA/i.test(x) && !have.has(x));
   const say = (f: Fund) => (f.decided === "paid" ? `Paid ${dollars(f.low)}` : f.decided ? "Turned down" : f.status === "maybe" ? `Maybe ${dollars(f.high)}` : `About ${dollars(f.low)}`);

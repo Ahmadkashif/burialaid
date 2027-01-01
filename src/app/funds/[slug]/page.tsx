@@ -6,13 +6,16 @@ import { dollars, long, plan, sourceOf, states } from "@/engine";
 import { example } from "@/site/cases";
 import { fundPages } from "@/site/funds";
 import { Site, Start } from "@/site/frame";
+import { addDays } from "@/engine/dates";
+import { today } from "@/server/zone";
 
 export const dynamic = "force-dynamic";
 const find = async (p: Promise<{ slug: string }>) => { const { slug } = await p; return fundPages.find((f) => f.slug === slug) ?? notFound(); };
 export async function generateMetadata({ params }: PageProps<"/funds/[slug]">): Promise<Metadata> { const f = await find(params); return { title: `${f.title}: amount, limit and deadline`, description: f.lead }; }
 export default async function Page({ params }: PageProps<"/funds/[slug]">) {
   const f = await find(params), rule = f.state && states[f.state];
-  const day = (ago = 0) => new Date(Date.now() - ago * 86400_000).toISOString().slice(0, 10);
+  // A visitor has no workspace, so no zone of their own: this is the day in New York.
+  const day = (ago = 0) => addDays(today({ id: "" }), -ago);
   const c = f.state && example(f.state, day(6)), p = c && plan(c, day());
   return (
     <Site here="/funds"><article className="wrap page">

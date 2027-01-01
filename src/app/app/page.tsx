@@ -7,10 +7,11 @@ import { getHome, listFamilies, unread } from "@/product/families";
 import { nextStep } from "@/product/steps";
 import { stateName } from "@/product/words";
 import { pageWorkspace } from "@/server/page";
+import { today as dayIn } from "@/server/zone";
 
 export const metadata: Metadata = { title: "Families" };
 export default async function Page() {
-  const ws = await pageWorkspace(), today = new Date().toISOString().slice(0, 10);
+  const ws = await pageWorkspace(), today = dayIn(ws);
   const home = getHome(ws.data, ws.id), news = unread(ws.id);
   const rows = listFamilies(ws.data).map((f): Row & { sort: string } => {
     const p = plan(toCase(f.doc), today);
