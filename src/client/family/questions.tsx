@@ -7,14 +7,14 @@ import { newId } from "@/product/doc";
 import type { Change } from "./save";
 
 const yes = [["yes", "Yes"], ["no", "No"], ["unsure", "Not sure"]] as const;
-export function Questions({ d, change, next }: { d: Doc; change: Change; next: () => void }) {
+export function Questions({ d, today, change, next }: { d: Doc; today: string; change: Change; next: () => void }) {
   const set = <K extends keyof Doc>(k: K) => (v: Doc[K]) => change((x) => ({ ...x, [k]: v }));
   const rule = isCovered(d.state) ? states[d.state] : null;
   return (
     <div className="prose">
       <p>Answer what the family knows. &ldquo;Not sure&rdquo; is fine: the plan then shows what to ask, and of whom.</p>
       <fieldset className="question"><legend>The day they died, and the day of the burial or cremation</legend>
-        <div className="grid" style={{ marginTop: ".6rem" }}><Text label="Date of death" type="date" value={d.died} onChange={(v) => v && set("died")(v)} /><Text label="Date of burial or cremation" type="date" value={d.buried} onChange={set("buried")} hint="Leave blank if it isn't set yet." /><Pick label="State they lived in" value={d.state} options={usStates} onChange={(v) => change((x) => ({ ...x, state: v, enrolled: "" }))} /></div>
+        <div className="grid" style={{ marginTop: ".6rem" }}><Text label="Date of death" type="date" last={{ day: today, say: "The date of death can't be after today." }} value={d.died} onChange={(v) => v && set("died")(v)} /><Text label="Date of burial or cremation" type="date" value={d.buried} onChange={set("buried")} hint="Leave blank if it isn't set yet." /><Pick label="State they lived in" value={d.state} options={usStates} onChange={(v) => change((x) => ({ ...x, state: v, enrolled: "" }))} /></div>
       </fieldset>
       {rule
         ? <div className="question"><Pick label={`What help were they getting in ${rule.name}?`} value={d.enrolled} options={[["", "Not sure yet"], ...rule.enrolled.map((e) => [e.id, e.label] as const), ["none", "None of these"]]} onChange={set("enrolled")} /><small>{rule.office.phone && d.state !== "PA" ? `${rule.office.name} can check: ${d.state === "IN" ? "800-403-0864, then 7" : rule.office.phone}.` : "The county office can check from their name, date of birth and Social Security number."}</small></div>

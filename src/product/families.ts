@@ -3,6 +3,7 @@ import { db } from "../server/db.ts";
 import { Oops } from "../server/errors.ts";
 import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
+import { today } from "../server/zone.ts";
 import { describe } from "./describe.ts";
 import { type Doc, fullName, Home, readDoc } from "./doc.ts";
 import type { Finished } from "./finished.ts";
@@ -16,6 +17,10 @@ export const open = (r: FamilyRow): Family => ({ id: r.id, name: r.name, died: r
 const columns = (doc: Doc) => ({ name: fullName(doc), died: doc.died, state: doc.state, doc: JSON.stringify(doc) });
 /** Why only an owner can delete a family. */
 export const why = (f: Pick<Family, "finished_as">) => (f.finished_as === "sent" ? "A claim for this family was marked as sent." : "This family was closed once.");
+/** The day of death can't be after today in the workspace's own zone. */
+export function assertPast(ws: { id: string }, died: string) {
+  if (died > today(ws)) throw new Oops(400, "The date of death can't be after today.");
+}
 const NAME = "That family";
 
 export const addFamily = (data: Scoped, doc: Doc) => open(data.insert<FamilyRow>("family", columns(doc)));
@@ -27,6 +32,8 @@ export function saveFamily(ws: Workspace, id: string, version: number, doc: Doc)
   return db().transaction(() => {
     const old = getFamily(ws.data, id);
     if (old.version !== version) throw new Oops(409, "Someone else changed this family while you had it open. Reload to see their change, then make yours again.", "stale");
+    // A family from before this check can have a later day. It still opens, and everything else in it can change.
+    if (doc.died !== old.doc.died) assertPast(ws, doc.died);
     const what = describe(old.doc, doc);
     if (!what.length) return old;
     ws.data.insert("family_before", { family_id: id, number: old.version, doc: JSON.stringify(old.doc), what: what.join(". "), user_name: ws.userName });

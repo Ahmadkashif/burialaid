@@ -15,14 +15,14 @@ export function Money({ label, value, onChange, hideLabel }: { label: string; va
   return hideLabel ? <span>{input}{error}</span> : <div className="field"><label htmlFor={id}>{label}</label>{input}{error}</div>;
 }
 
-export function Text({ label, value, onChange, hint, type = "text", max = 120, hideLabel, area, placeholder }: { label: string; value: string; onChange: (v: string) => void; hint?: string; type?: "text" | "date" | "email" | "tel"; max?: number; hideLabel?: boolean; area?: boolean; placeholder?: string }) {
-  const id = useId(), [text, setText] = useState(value), [bad, setBad] = useState(false);
+export function Text({ label, value, onChange, hint, type = "text", max = 120, hideLabel, area, placeholder, last }: { label: string; value: string; onChange: (v: string) => void; hint?: string; type?: "text" | "date" | "email" | "tel"; max?: number; hideLabel?: boolean; area?: boolean; placeholder?: string; /** For a date: the last day to take, and what to say about a later one. */ last?: { day: string; say: string } }) {
+  const id = useId(), [text, setText] = useState(value), [bad, setBad] = useState("");
   useEffect(() => setText(value), [value]);
-  const done = () => { const v = text.trim(), wrong = type === "date" && v !== "" && !isDate(v); setBad(wrong); if (!wrong && v !== value) onChange(v); };
+  const done = () => { const v = text.trim(), wrong = type !== "date" || v === "" || v === value ? "" : !isDate(v) ? "Enter a real date" : last && v > last.day ? last.say : ""; setBad(wrong); if (!wrong && v !== value) onChange(v); };
   const props = { id, value: text, maxLength: type === "date" ? undefined : max, placeholder, "aria-label": hideLabel ? label : undefined, "aria-describedby": hint ? `${id}-h` : undefined, onBlur: done, onChange: (e: { target: { value: string } }) => setText(e.target.value) };
-  const input = area ? <textarea {...props} /> : <input type={type} {...props} />;
+  const input = area ? <textarea {...props} /> : <input type={type} max={type === "date" ? last?.day : undefined} {...props} />;
   if (hideLabel) return input;
-  return <div className="field"><label htmlFor={id}>{label}</label>{input}{hint && <small id={`${id}-h`}>{hint}</small>}{bad && <small role="alert">Enter a real date</small>}</div>;
+  return <div className="field"><label htmlFor={id}>{label}</label>{input}{hint && <small id={`${id}-h`}>{hint}</small>}{bad && <small role="alert">{bad}</small>}</div>;
 }
 
 export function Pick<T extends string>({ label, value, options, onChange, hideLabel }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void; hideLabel?: boolean }) {

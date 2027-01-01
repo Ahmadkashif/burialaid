@@ -269,3 +269,12 @@ test("every page is accessible and fits the screen", async ({ page }) => {
   await signUp(page);
   for (const path of ["/app", "/app/new", "/app/files", "/app/history", "/app/settings", "/app/account"]) { await page.goto(path); await checkPage(page); }
 });
+
+test("a date of death after today is not taken, and the page says why", async ({ page }) => {
+  await signUp(page); await addFamily(page, "Nora", "Sample");
+  const died = page.getByLabel("Date of death"), say = page.getByText("The date of death can't be after today.");
+  await died.fill(day(-1)); await died.blur(); await expect(say).toBeVisible(); await checkPage(page);
+  await page.reload(); await expect(died).toHaveValue(day(5));
+  await died.fill(day(0)); await died.blur(); await expect(say).toHaveCount(0); await saved(page);
+  await page.reload(); await expect(died).toHaveValue(day(0));
+});
