@@ -1,6 +1,5 @@
-import type { Metadata } from "next";
-import { Logo } from "@/client/logo";
 import { MessageForm } from "@/client/app/message-form";
+import { quiet } from "@/client/quiet";
 import { dollars, type Fund, long, plan } from "@/engine";
 import { claimOf, fullName, readDoc, toCase } from "@/product/doc";
 import { type FamilyRow, getHome } from "@/product/families";
@@ -9,7 +8,7 @@ import { openSteps } from "@/product/steps";
 import { pageShare } from "@/server/page";
 import { scoped } from "@/server/scoped";
 
-export const metadata: Metadata = { title: "Help with paying for the funeral", robots: "noindex, nofollow" };
+export const metadata = quiet("A page for your family");
 export default async function Page({ params }: PageProps<"/s/[token]">) {
   const { token } = await params, { row, workspaceId, workspaceName } = await pageShare<FamilyRow>("family", token);
   const d = readDoc(JSON.parse(row.doc)), today = new Date().toISOString().slice(0, 10), p = plan(toCase(d), today), home = getHome(scoped(workspaceId), workspaceId);
@@ -27,7 +26,7 @@ export default async function Page({ params }: PageProps<"/s/[token]">) {
       {openSteps(p, d).length > 0 && <section aria-labelledby="next"><h2 id="next">What happens next</h2><ol className="steps" style={{ marginTop: "1rem" }}>{openSteps(p, d).map((s) => <li key={s.id}><h3>{s.id === "file-state" || s.id === "check-state" || (s.id === "file-va" && d.va.filer === "home") ? `We ${s.title[0].toLowerCase()}${s.title.slice(1)}` : s.id === "call-ssa" ? "You call Social Security" : s.title}</h3>{s.id === "call-ssa" && <p>Call 800-772-1213. Have the death certificate and both Social Security numbers beside you.</p>}{s.id === "file-va" && d.va.filer !== "home" && <p>We fill in the form with you. You sign it.</p>}{s.id === "ask-state" && <p>{s.text}</p>}{s.id === "posthumous" && <p>{s.text}</p>}{s.by && <p>By {long(s.by)}</p>}</li>)}</ol></section>}
       {papers.length > 0 && <section aria-labelledby="bring"><h2 id="bring">Papers to bring if you have them</h2><ul style={{ listStyle: "disc", paddingLeft: "1.2rem", marginTop: ".5rem" }}>{papers.map((x) => <li key={x}>{x}</li>)}</ul></section>}
       <section aria-labelledby="ask"><h2 id="ask">Ask us anything</h2>{home.phone && <p>Call {from} on <a href={`tel:${home.phone.replace(/[^\d+]/g, "")}`}>{home.phone}</a>, or write here.</p>}<div style={{ marginTop: "1rem" }}><MessageForm token={token} /></div></section>
-      <p className="row small soft"><span style={{ width: "1.2rem", display: "inline-flex" }}><Logo /></span>Made with Burialaid for {from}. This page is private to your family.</p>
+      <p className="small soft">This page is private to your family.</p>
     </main>
   );
 }

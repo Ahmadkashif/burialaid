@@ -22,6 +22,8 @@ const policy = [
 
 export default {
   poweredByHeader: false,
+  // Sends the title with the page and not a moment later, so a screen reader always has one.
+  htmlLimitedBots: /.*/,
   // Lets tests build and run beside a development server.
   distDir: process.env.NEXT_DIST ?? ".next",
   headers: async () => [{
