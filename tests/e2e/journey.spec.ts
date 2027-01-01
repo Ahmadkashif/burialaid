@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 import { PDFDocument } from "pdf-lib";
 import { readFileSync } from "node:fs";
-import { checkPage, lastMail, linkIn, newEmail, openMenu, password, signIn, signUp } from "./helpers";
+import { checkPage, lastMail, linkIn, newEmail, openMenu, password, quietLink, signIn, signUp } from "./helpers";
 
 // Each run has its own address, so the sign-up limit does not stop the tests.
 test.beforeEach(async ({ context }, info) => {
@@ -110,6 +110,7 @@ test("a stranger signs up, works out a real bill, prints the claims and comes ba
   const url = await page.locator("[data-part=share] code").innerText();
   const other = await browser.newContext({ viewport: page.viewportSize()! }), visitor = await other.newPage();
   const res = await visitor.goto(url);
+  await quietLink(other.request, url);
   expect(res!.headers()["x-robots-tag"]).toContain("noindex");
   await expect(visitor.getByRole("heading", { name: "Help with paying for Ada Moss's funeral" })).toBeVisible();
   await checkPage(visitor);
