@@ -10,6 +10,7 @@ export function useFamily(first: Family) {
   const [doc, setDoc] = useState(first.doc);
   const [state, setState] = useState<"saved" | "saving" | "error">("saved");
   const [error, setError] = useState("");
+  const [finished, setFinished] = useState(first.finished_as);
   const latest = useRef(first.doc), saved = useRef(first.doc), version = useRef(first.version), running = useRef<Promise<boolean> | null>(null), timer = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   /** Saves now what is not saved yet. True when all is safe on the server. */
@@ -23,7 +24,7 @@ export function useFamily(first: Family) {
           setState("saving");
           const sending = latest.current;
           const { family } = await send<{ family: Family }>(`/api/families/${first.id}`, { version: version.current, doc: sending }, "PUT");
-          version.current = family.version; saved.current = sending;
+          version.current = family.version; saved.current = sending; setFinished(family.finished_as);
         }
         setState("saved"); setError("");
         return true;
@@ -50,5 +51,5 @@ export function useFamily(first: Family) {
     window.addEventListener("beforeunload", warn);
     return () => { window.removeEventListener("beforeunload", warn); void flush(); };
   }, [flush]);
-  return { doc, change, undo, flush, state, error };
+  return { doc, change, undo, flush, state, error, finished };
 }

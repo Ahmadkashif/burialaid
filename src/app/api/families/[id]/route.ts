@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { Doc } from "@/product/doc";
-import { getFamily, saveFamily } from "@/product/families";
+import { getFamily, saveFamily, why } from "@/product/families";
+import { assertCanDelete } from "@/product/finished";
 import { api } from "@/server/api";
 import { deleteFile, fileInUse } from "@/server/files";
 import { Oops } from "@/server/errors";
@@ -26,6 +27,7 @@ export const PATCH = api(async ({ ws, params, body }) => {
 
 export const DELETE = api(({ ws, params }) => {
   const f = getFamily(ws.data, params.id);
+  assertCanDelete(ws, f, why(f));
   ws.data.remove("family", f.id);
   // Another record, or its Undo history, may hold the same scan.
   for (const p of f.doc.papers) if (p.file && ws.data.find("file", p.file) && !fileInUse(ws.id, p.file)) deleteFile(ws.id, p.file);
