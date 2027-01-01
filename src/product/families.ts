@@ -5,14 +5,17 @@ import type { Scoped } from "../server/scoped.ts";
 import type { Workspace } from "../server/workspace.ts";
 import { describe } from "./describe.ts";
 import { type Doc, fullName, Home, readDoc } from "./doc.ts";
+import type { Finished } from "./finished.ts";
 
-export type FamilyRow = { id: string; name: string; died: string; state: string; closed: number; version: number; doc: string; created_at: string; updated_at: string };
+export type FamilyRow = { id: string; name: string; died: string; state: string; closed: number; version: number; doc: string; created_at: string; updated_at: string; finished_as: "closed" | "sent" | null } & Finished;
 export type Family = Omit<FamilyRow, "doc" | "closed"> & { doc: Doc; closed: boolean };
 type Before = { id: string; number: number; doc: string; what: string; user_name: string; created_at: string };
 export type Message = { id: string; text: string; read_at: string | null; created_at: string };
 
-export const open = (r: FamilyRow): Family => ({ id: r.id, name: r.name, died: r.died, state: r.state, version: r.version, created_at: r.created_at, updated_at: r.updated_at, closed: !!r.closed, doc: readDoc(JSON.parse(r.doc)) });
+export const open = (r: FamilyRow): Family => ({ id: r.id, name: r.name, died: r.died, state: r.state, version: r.version, created_at: r.created_at, updated_at: r.updated_at, closed: !!r.closed, finished_at: r.finished_at, finished_as: r.finished_as, doc: readDoc(JSON.parse(r.doc)) });
 const columns = (doc: Doc) => ({ name: fullName(doc), died: doc.died, state: doc.state, doc: JSON.stringify(doc) });
+/** Why only an owner can delete a family. */
+export const why = (f: Pick<Family, "finished_as">) => (f.finished_as === "sent" ? "A claim for this family was marked as sent." : "This family was closed once.");
 const NAME = "That family";
 
 export const addFamily = (data: Scoped, doc: Doc) => open(data.insert<FamilyRow>("family", columns(doc)));
@@ -27,24 +30,32 @@ export function saveFamily(ws: Workspace, id: string, version: number, doc: Doc)
     const what = describe(old.doc, doc);
     if (!what.length) return old;
     ws.data.insert("family_before", { family_id: id, number: old.version, doc: JSON.stringify(old.doc), what: what.join(". "), user_name: ws.userName });
-    db().prepare("delete from family_before where workspace_id = ? and family_id = ? and number <= ?").run(ws.id, id, old.version - 200);
-    const now = open(ws.data.update<FamilyRow>("family", id, { ...columns(doc), version: old.version + 1 }, NAME));
+    // A family that was finished once keeps every version.
+    if (!old.finished_at) db().prepare("delete from family_before where workspace_id = ? and family_id = ? and number <= ?").run(ws.id, id, old.version - 200);
+    ws.data.update("family", id, { ...columns(doc), version: old.version + 1 }, NAME);
+    // Read again, because the database may have marked it as finished.
+    const now = getFamily(ws.data, id);
     ws.record("family.changed", now.name, undefined, what.join(". "));
     return now;
   }).immediate();
 }
 
+/** The newest change first. `made_by` is set on a change that Undo took back after the family was finished once. */
+export type Change = Omit<Before, "doc"> & { made_by: string | null; made_at: string | null };
 export const changesTo = (ws: Workspace, id: string) =>
-  db().prepare("select id, number, what, user_name, created_at from family_before where workspace_id = ? and family_id = ? order by number desc limit 200").all(ws.id, id) as Omit<Before, "doc">[];
+  db().prepare(`select id, number, what, user_name, created_at, null made_by, null made_at from family_before where workspace_id = @ws and family_id = @id
+    union all select id, number, what, user_name, created_at, made_by, made_at from family_undone where workspace_id = @ws and family_id = @id order by number desc limit 200`).all({ ws: ws.id, id }) as Change[];
 
-/** Puts the family back to how it was before its last change. Undoing again goes one step further back. */
+/** Puts the family back to how it was before its last change. Undoing again goes one step further back. After a family was finished once, the version it replaces stays in the history. */
 export function undo(ws: Workspace, id: string, version: number): Family {
   return db().transaction(() => {
     const now = getFamily(ws.data, id);
     if (now.version !== version) throw new Oops(409, "Someone else changed this family while you had it open. Reload to see their change.", "stale");
+    if (now.closed) throw new Oops(409, "This family is closed. Open it again first, then undo.", "closed");
     const last = db().prepare("select * from family_before where workspace_id = ? and family_id = ? order by number desc limit 1").get(ws.id, id) as Before | undefined;
     if (!last) throw new Oops(400, "There is nothing to undo.");
     ws.data.remove("family_before", last.id);
+    if (now.finished_at) ws.data.insert("family_undone", { family_id: id, number: now.version, doc: JSON.stringify(now.doc), what: last.what, made_by: last.user_name, made_at: last.created_at, user_name: ws.userName });
     const back = open(ws.data.update<FamilyRow>("family", id, { ...columns(readDoc(JSON.parse(last.doc))), version: now.version + 1 }, NAME));
     ws.record("family.undone", back.name, last.what);
     return back;
