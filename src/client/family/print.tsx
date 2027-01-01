@@ -11,13 +11,13 @@ import type { Change } from "./save";
 
 type Props = { id: string; d: Doc; home: Home; plan: Plan; today: string; change: Change; flush: () => Promise<boolean>; go: (tab: string) => void };
 
-export function usePrint({ id, today, flush }: Pick<Props, "id" | "today" | "flush">) {
+export function usePrint({ id, flush }: Pick<Props, "id" | "flush">) {
   const [busy, setBusy] = useState(""), [said, setSaid] = useState(""), [error, setError] = useState("");
   const run = async (what: PrintId, numbers: Private = {}) => {
     setBusy(what); setSaid(""); setError("");
     try {
       if (!(await flush())) throw new Error("Your last change is not saved yet. Fix that first, then print.");
-      const res = await fetch(`/api/families/${id}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what, today, numbers }) });
+      const res = await fetch(`/api/families/${id}/print`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ what, numbers }) });
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "That did not print. Please try again.");
       const a = document.createElement("a"), url = URL.createObjectURL(await res.blob());
       a.href = url; a.download = decodeURIComponent(/filename\*=UTF-8''(\S+)/.exec(res.headers.get("content-disposition") ?? "")?.[1] ?? "claim.pdf"); a.click();

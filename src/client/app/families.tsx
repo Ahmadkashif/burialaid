@@ -1,13 +1,11 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useId, useState } from "react";
+import { useId, useState } from "react";
 import { long } from "@/engine";
 import { inDays } from "@/product/steps";
-import { localDay } from "../family";
 export type Row = { id: string; name: string; died: string; state: string; closed: boolean; left: string; next: string; by: string | null; missed: { title: string; by: string }[]; unread: number };
-export function FamilyList({ rows, today: first }: { rows: Row[]; today: string }) {
-  const [find, setFind] = useState(""), [closed, setClosed] = useState(false), id = useId(), [today, setToday] = useState(first);
-  useEffect(() => setToday(localDay()), []);
+export function FamilyList({ rows, today }: { rows: Row[]; today: string }) {
+  const [find, setFind] = useState(""), [closed, setClosed] = useState(false), id = useId();
   const soon = (by: string) => Date.parse(by) - Date.parse(today) < 14 * 86400_000;
   const shown = rows.filter((r) => r.closed === closed && r.name.toLowerCase().includes(find.trim().toLowerCase())), n = rows.filter((r) => r.closed).length;
   return (

@@ -1,11 +1,12 @@
+import { addDays } from "../engine/dates.ts";
 import type { Scoped } from "../server/scoped.ts";
+import { today } from "../server/zone.ts";
 import { addFamily, saveHome } from "./families.ts";
 import { Home, readDoc } from "./doc.ts";
 
-const ago = (days: number) => new Date(Date.now() - days * 86400_000).toISOString().slice(0, 10);
-
 /** Fills a sample workspace. Used by "try it with sample data" and by `npm run seed`. Every name is made up. */
 export function seedSample({ id, data }: { id: string; data: Scoped }) {
+  const now = today({ id }), ago = (days: number) => addDays(now, -days);
   saveHome({ id, data }, Home.parse({ name: "Larkfield Funeral Home (sample)", street: "210 Mill Road", city: "Sampleton", state: "WI", zip: "53000", phone: "414-555-0110", fax: "414-555-0111", email: "office@larkfield.example.com", taxId: "00-0000000", contact: "June Ellery", title: "Funeral director", license: "SAMPLE-1" }));
   // The one to open first: $215 over Wisconsin's limit, a veteran, and a widow at home.
   addFamily(data, readDoc({
