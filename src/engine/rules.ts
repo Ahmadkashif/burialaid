@@ -28,8 +28,18 @@ export type StateRule = {
 };
 
 export const wi = { funeral: usd(1500), funeralCap: usd(4500), cemetery: usd(1000), cemeteryCap: usd(3500), outsideFree: usd(500), policyFree: usd(3000), policyFrom: "2016-10-03", months: 12 };
-/** Indiana's manual and its 2024 guide give different exempt amounts. `low` is the manual, `high` the guide. */
-export const ind = { funeral: usd(1200), cemetery: usd(800), exempt: { funeral: { low: usd(2500), high: usd(2600) }, cemetery: { low: usd(1000), high: usd(1100) } }, days: 90 };
+/** What Indiana leaves alone, newest first. It rose each July 1 from 2023 to 2026, and the manual names no later rise. */
+export const ind = {
+  funeral: usd(1200), cemetery: usd(800), days: 90,
+  exempt: [
+    { from: "2026-07-01", funeral: usd(2800), cemetery: usd(1300) },
+    { from: "2025-07-01", funeral: usd(2700), cemetery: usd(1200) },
+    { from: "2024-07-01", funeral: usd(2600), cemetery: usd(1100) },
+    { from: "2023-07-01", funeral: usd(2500), cemetery: usd(1000) },
+    { from: "", funeral: usd(1750), cemetery: usd(400) },
+  ],
+};
+export const exemptOn = (day: string) => ind.exempt.find((x) => day >= x.from)!;
 export const co = { pays: usd(1500), cap: usd(2500), plotFree: usd(2000), newText: "2026-08-12", years: 1 };
 export const pa = { pays: usd(750), total: usd(1500), days: 30 };
 export const ma = { pays: usd(1100), cap: usd(3500), months: 6 };

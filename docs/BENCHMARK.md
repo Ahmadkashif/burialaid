@@ -31,7 +31,7 @@ One funeral bill per state, from 60% to 140% of the size where the state's money
 | State | Money stops at | Leaflet too high | Most it is too high by |
 |---|---:|---:|---:|
 | Wisconsin | $4,500 | 20 of 41 bills | $1,500 |
-| Indiana | $3,700 | 20 of 41 bills | $1,200 |
+| Indiana | $4,000 | 20 of 41 bills | $1,200 |
 | Colorado | $2,500 | 20 of 41 bills | $1,500 |
 | Pennsylvania | $1,500 | 20 of 41 bills | $750 |
 | Massachusetts | $3,500 | 20 of 41 bills | $1,100 |

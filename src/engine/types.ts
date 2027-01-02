@@ -49,7 +49,8 @@ export type Case = {
 
 export type Status = "yes" | "maybe" | "no";
 export type Why = { text: string; source: string };
-export type Deadline = { date: string | null; text: string; source: string; past?: boolean };
+/** `safe` marks a date that is earlier than the last day one official paper gives, because another paper of the same office is stricter. `last` is that later day. */
+export type Deadline = { date: string | null; text: string; source: string; past?: boolean; safe?: boolean; last?: string };
 /** `claim` is what to ask for on the form today, from the money received so far. */
 export type Part = { label: string; low: number; high: number; claim: number; note?: string };
 
@@ -64,6 +65,8 @@ export type Fund = {
   ask: string[];
   paidTo: string; files: string;
   deadline: Deadline;
+  /** Set when the amount rests on our reading of a rule that is silent on it. */
+  estimate?: boolean;
   decided?: Outcome["result"];
 };
 
@@ -74,7 +77,7 @@ export type Move = {
   /** What the family gains, in cents, when it can be counted. */
   worth?: number; source?: string;
 };
-export type Step = { id: string; fund?: FundId; title: string; text: string; by: string | null; source?: string };
+export type Step = { id: string; fund?: FundId; title: string; text: string; by: string | null; safe?: boolean; source?: string };
 
 export type Plan = {
   funds: Fund[];

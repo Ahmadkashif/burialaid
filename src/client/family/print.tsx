@@ -1,6 +1,6 @@
 "use client";
 import { useRef, useState } from "react";
-import { type FundId, long, type Plan } from "@/engine";
+import { type FundId, long, type Plan, until } from "@/engine";
 import { claimOf, type Doc, type Home } from "@/product/doc";
 import { type FormInfo, formsFor, type PrintId, type Private, privateName as asks } from "@/product/forms";
 import { isDone } from "@/product/steps";
@@ -50,11 +50,11 @@ function Claim({ f, p: x }: { f: FormInfo; p: Props }) {
   const { d, plan, change, go, today } = x, pr = usePrint(x), form = useRef<HTMLFormElement>(null);
   const sent = d.claims[f.id], funds = plan.funds.filter((q) => claimOf(q.id) === f.id && (q.status !== "no" || q.decided));
   const outcome = (id: FundId, o: Doc["outcomes"][FundId] | null) => change((q) => { const outcomes = { ...q.outcomes }; if (o) outcomes[id] = o; else delete outcomes[id]; return { ...q, outcomes }; });
-  const due = funds.map((q) => q.deadline.date).filter((q): q is string => !!q).sort()[0];
+  const first = funds.map((q) => q.deadline).filter((q) => q.date).sort((a, b) => a.date!.localeCompare(b.date!))[0], due = first?.date;
   const places: Record<string, string> = { person: "details", contact: "details", cemetery: "details", service: "details", questions: "questions", bill: "bill", home: "home" };
   return (
     <section className="panel" aria-labelledby={`f-${f.id}`}>
-      <div className="row" style={{ justifyContent: "space-between" }}><h2 id={`f-${f.id}`}>{f.title}</h2>{sent ? <span className="tag good">Sent {long(sent.sent)}</span> : due && <span className={`tag ${due < today ? "edge" : ""}`}>By {long(due)}</span>}</div>
+      <div className="row" style={{ justifyContent: "space-between" }}><h2 id={`f-${f.id}`}>{f.title}</h2>{sent ? <span className="tag good">Sent {long(sent.sent)}</span> : due && <span className={`tag ${due < today ? "edge" : ""}`}>By {until(due, first.safe)}</span>}</div>
       {f.missing.length > 0 ? <div className="move"><h3>{f.missing.length === 1 ? "One answer is still blank" : `${f.missing.length} answers are still blank`}</h3><p>You can print now and write them in.</p><ul className="row" style={{ marginTop: ".4rem" }}>{f.missing.map((m) => <li key={m.text}>{m.where === "home" ? <a href="/app/settings#home">{m.text}</a> : <button type="button" className="linklike" onClick={() => go(places[m.where])}>{m.text}</button>}</li>)}</ul></div> : <p>{f.privateAsks.length ? <>Everything but the private numbers is ready.{d.state === "WI" && f.id === "state" && <b> Wisconsin denies a claim without the Social Security number.</b>}</> : "Every answer is ready."}</p>}
       <Papers f={f} d={d} change={change} />
       <form ref={form} autoComplete="off" onSubmit={(e) => { e.preventDefault(); const v = Object.fromEntries([...new FormData(e.currentTarget)].filter(([, q]) => q)) as Private; void pr.run(f.id, v); }}>
@@ -81,7 +81,7 @@ export function Print(p: Props) {
   const forms = formsFor(p.d, p.home, p.plan), pr = usePrint(p);
   return (
     <div className="print-grid">
-      <section aria-labelledby="steps"><h2 id="steps">What to do, in order</h2><ol className="steps" style={{ marginTop: "1rem" }}>{p.plan.steps.map((s) => isDone(s, p.d) ? <li key={s.id}><h3 className="soft">{s.title}</h3><p><span className="tag good">{s.fund && p.d.claims[claimOf(s.fund)] ? `Done ${long(p.d.claims[claimOf(s.fund)]!.sent)}` : "Answered"}</span></p></li> : <li key={s.id}><h3>{s.title}</h3><p>{s.text}</p>{s.by && <p><b>{s.by < p.today ? "Was due" : "By"} {long(s.by)}</b></p>}</li>)}</ol>{!p.plan.steps.length && <p>Nothing to send. No fund pays on what you have told us so far.</p>}</section>
+      <section aria-labelledby="steps"><h2 id="steps">What to do, in order</h2><ol className="steps" style={{ marginTop: "1rem" }}>{p.plan.steps.map((s) => isDone(s, p.d) ? <li key={s.id}><h3 className="soft">{s.title}</h3><p><span className="tag good">{s.fund && p.d.claims[claimOf(s.fund)] ? `Done ${long(p.d.claims[claimOf(s.fund)]!.sent)}` : "Answered"}</span></p></li> : <li key={s.id}><h3>{s.title}</h3><p>{s.text}</p>{s.by && <p><b>{s.by < p.today ? "Was due" : "By"} {until(s.by, s.safe)}</b></p>}</li>)}</ol>{!p.plan.steps.length && <p>Nothing to send. No fund pays on what you have told us so far.</p>}</section>
       <div>{forms.map((f) => <Claim key={f.id} f={f} p={p} />)}
       <section className="panel" aria-labelledby="more"><h2 id="more">Other papers</h2><div className="row"><button type="button" className="quiet" disabled={!p.d.lines.length || !!pr.busy} onClick={() => pr.run("bill")}>Print the itemized statement</button><button type="button" className="quiet" disabled={!!pr.busy} onClick={() => pr.run("family")}>Print a page for the family</button></div><p role="alert">{pr.error}</p><p role="status">{pr.said}</p></section></div>
     </div>

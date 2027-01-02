@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { type Case, dollars, type Fund, lineKinds, long, payers, type Plan, providers, sourceOf } from "@/engine";
+import { type Case, dollars, type Fund, lineKinds, long, payers, type Plan, providers, sourceOf, until } from "@/engine";
 import { type Doc, newId } from "@/product/doc";
 import { kindName, payerName, providerName, readPasted, stateName, towardName, usualProvider } from "@/product/words";
 import { Edge } from "../edge";
@@ -63,13 +63,13 @@ const amount = (f: Fund) => (f.status === "no" ? "Nothing" : f.status === "maybe
 export function FundRow({ f }: { f: Fund }) {
   return (
     <li className={`fund ${f.status}`}>
-      <h3>{f.name}{f.decided && <> <span className={`tag ${f.decided === "paid" ? "good" : "off"}`}>{f.decided === "paid" ? "Paid" : "Turned down"}</span></>}</h3><p className="amt">{amount(f)}</p>
+      <h3>{f.name}{f.decided && <> <span className={`tag ${f.decided === "paid" ? "good" : "off"}`}>{f.decided === "paid" ? "Paid" : "Turned down"}</span></>}{f.estimate && !f.decided && f.status !== "no" && <> <span className="tag">Estimate</span></>}</h3><p className="amt">{amount(f)}</p>
       <details><summary>{f.status === "no" ? "Why not" : f.status === "maybe" ? "What to ask" : "Why, and who gets it"}</summary>
         {f.ask.map((a) => <p key={a}><b>{a}</b></p>)}
         {f.why.map((w) => <p key={w.text}>{w.text}<br /><Source id={w.source} /></p>)}
         {f.status !== "no" && <>
           {f.parts.length > 1 && f.parts.map((p) => <p key={p.label}>{p.label}: {dollars(p.low)}</p>)}{f.parts.map((p) => p.note && <p key={p.label + p.note}>{p.note}</p>)}
-          <p>Paid to: {f.paidTo}. {f.files}</p><p>{f.deadline.date && <b>By {long(f.deadline.date)}. </b>}{f.deadline.text}</p>{f.listed > 0 && <p className="soft">The most it pays anyone is {dollars(f.listed)}.</p>}
+          <p>Paid to: {f.paidTo}. {f.files}</p><p>{f.deadline.date && <b>By {until(f.deadline.date, f.deadline.safe)}. </b>}{f.deadline.text}</p>{f.listed > 0 && <p className="soft">The most it pays anyone is {dollars(f.listed)}.</p>}
         </>}
       </details>
     </li>

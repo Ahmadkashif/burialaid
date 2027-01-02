@@ -13,5 +13,7 @@ export const endOfMonthAfter = (from: string, n: number) => { const x = d(from);
 export const daysBetween = (a: string, b: string) => Math.round((d(b).getTime() - d(a).getTime()) / 86400_000);
 const inWords = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "long", day: "numeric", year: "numeric" });
 export const long = (x: string) => inWords.format(d(x));
+/** A date to meet, and whether we chose the earlier of two. */
+export const until = (x: string, safe?: boolean) => `${long(x)}${safe ? " to be safe" : ""}`;
 // Written by hand because the plan is made again at each of 50 sizes of bill, and the built-in formatter took most of that time.
 export const dollars = (c: number) => { const n = Math.abs(c), cents = n % 100; return `${c < 0 ? "-" : ""}$${String((n - cents) / 100).replace(/\B(?=(\d{3})+$)/g, ",")}${cents ? `.${String(cents).padStart(2, "0")}` : ""}`; };

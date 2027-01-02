@@ -53,15 +53,15 @@ test.each([["America/New_York", "2027-01-15T01:00:00Z", "2027-01-14", "2027-01-0
 });
 
 test("a claim can be sent on its last day until midnight there", async () => {
-  // Wisconsin takes a claim for 12 months. On the last evening it is already the next day in UTC.
+  // Wisconsin's manual takes a claim until the end of the 12th month. On the last evening it is already the next day in UTC.
   const { deadline } = engine.plan(toCase(readDoc({ ...walter, enrolled: "ssi" })), "2026-11-20").funds.find((f) => f.id === "state")!;
-  const next = engine.addDays(deadline.date!, 1);
+  const next = engine.addDays(deadline.last!, 1);
   at(`${next}T02:00:00Z`);
   const p = await signUp(); await p.ok("PUT", "/api/workspace/zone", { zone: "America/Chicago" }); as(p);
   const { family } = await p.ok("POST", "/api/families", walter);
   await p.ok("PUT", `/api/families/${family.id}`, { version: 1, doc: { ...family.doc, enrolled: "ssi" } });
   await ListPage();
-  expect(vi.mocked(engine.plan).mock.results.at(-1)!.value.funds.find((f: { id: string }) => f.id === "state").deadline).toMatchObject({ date: deadline.date, past: false });
+  expect(vi.mocked(engine.plan).mock.results.at(-1)!.value.funds.find((f: { id: string }) => f.id === "state").deadline).toMatchObject({ date: deadline.last, past: false });
   at(`${next}T07:00:00Z`);
   await ListPage();
   expect(vi.mocked(engine.plan).mock.results.at(-1)!.value.funds.find((f: { id: string }) => f.id === "state").deadline.past).toBe(true);

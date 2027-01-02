@@ -3,6 +3,7 @@ import { type KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { long, plan as makePlan } from "@/engine";
 import { fullName, type Home, toCase } from "@/product/doc";
 import type { Family, Message } from "@/product/families";
+import { movedDates } from "@/product/moved";
 import { inDays, nextStep } from "@/product/steps";
 import { stateName } from "@/product/words";
 import { Do, type ShareInfo, ShareLink } from "../account-forms";
@@ -24,12 +25,13 @@ export function FamilyScreen({ family, home, today, link, messages, start, ask }
   const keys = (e: KeyboardEvent) => { const i = tabs.findIndex(([t]) => t === tab), n = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? tabs.length - 1 : null; if (n === null) return; e.preventDefault(); const t = tabs[(n + tabs.length) % tabs.length][0]; setTab(t); document.getElementById(`tab-${t}`)?.focus(); };
   useEffect(() => { if (tab !== "changes") return; let off = false; void (async () => { await f.flush(); const out = await send<{ changes: Item[] }>(`/api/families/${family.id}/changes`, undefined, "GET").catch(() => null); if (!off && out) setChanges(out.changes); })(); return () => { off = true; }; }, [tab, family.id, f.flush, f.doc]);
   const { next, missed } = nextStep(plan, f.doc, today);
+  const moved = movedDates(family.rules, f.doc, plan);
   const keep = ask && f.finished ? `${f.finished === "sent" ? "A claim for this family was marked as sent." : "This family was closed once."} ${ask}` : null;
   const fresh = read ? 0 : messages.filter((m) => !m.read_at).length;
   return (
     <>
       <div className="family-top">
-        <div><h1>{fullName(f.doc)}</h1><p className="soft">Died {long(f.doc.died)}, {stateName(f.doc.state)}.{next && <> Next: {next.title}{next.by && <>, {inDays(next.by, today)}</>}.</>}</p>{missed.map((s) => <p key={s.id}><span className="tag edge">{s.title}: {inDays(s.by!, today)}</span></p>)}</div>
+        <div><h1>{fullName(f.doc)}</h1><p className="soft">Died {long(f.doc.died)}, {stateName(f.doc.state)}.{next && <> Next: {next.title}{next.by && <>, {inDays(next.by, today)}</>}.</>}</p>{missed.map((s) => <p key={s.id}><span className="tag edge">{s.title}: {inDays(s.by!, today)}</span></p>)}{moved.map((m) => <p key={m}><span className="tag edge">Changed</span> {m}</p>)}</div>
         <div className="row"><span role="status">{f.state === "saving" ? "Saving" : f.state === "saved" ? "Saved" : ""}</span>{!family.closed && <button type="button" className="quiet" onClick={f.undo}>Undo</button>}</div>
       </div>
       {f.error && <p role="alert">{f.error} {f.state === "error" && <button type="button" className="linklike" onClick={() => void f.flush()}>Try saving again</button>}</p>}

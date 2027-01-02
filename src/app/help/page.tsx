@@ -7,7 +7,7 @@ const qa: [string, React.ReactNode][] = [
   ["The family doesn't know which help they were on", <>Choose &ldquo;Not sure yet&rdquo;. The plan shows the state fund as a maybe, with the office that can check. Nothing is counted until you know.</>],
   ["How do I bring in a bill from other software?", <>Copy the rows from a spreadsheet or PDF and use &ldquo;Paste a bill&rdquo;. One charge on each line, with the price at the end. Then check what each charge is for and who provides it.</>],
   ["Where do discounts go?", <>Enter full prices on the bill, then add &ldquo;Your discount&rdquo; under payments. Wisconsin counts the price before a discount, and other states count it after.</>],
-  ["Why does it say a relative shouldn't pay yet?", <>Most state funds pay only what is still owed. If someone clears the bill first there is nothing left for the state to pay, and it won&apos;t pay the relative back.</>],
+  ["Why does it say a relative shouldn't pay yet?", <>Some state funds pay only what is still owed. If someone clears the bill first there is nothing left for the state to pay, and Wisconsin and Indiana say they don&apos;t pay relatives back.</>],
   ["Can I print with answers missing?", <>Yes. Each claim lists what is blank, so you can write it in by hand. Signature lines are always left empty.</>],
   ["Where are the Social Security numbers?", <>Nowhere. You type them when you print, and they go onto that one PDF. Keep your printed copy safe, because we can&apos;t print it again without them.</>],
   ["VA turned the claim down. What now?", <>Mark it &ldquo;Turned down&rdquo; under Print and send. In some states the state fund then pays more, and the plan shows the new sum.</>],
