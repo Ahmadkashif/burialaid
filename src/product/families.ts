@@ -7,13 +7,14 @@ import { today } from "../server/zone.ts";
 import { describe } from "./describe.ts";
 import { type Doc, fullName, Home, readDoc } from "./doc.ts";
 import type { Finished } from "./finished.ts";
+import { RULES } from "./moved.ts";
 
-export type FamilyRow = { id: string; name: string; died: string; state: string; closed: number; version: number; doc: string; created_at: string; updated_at: string; finished_as: "closed" | "sent" | null } & Finished;
+export type FamilyRow = { id: string; name: string; died: string; state: string; closed: number; version: number; doc: string; created_at: string; updated_at: string; finished_as: "closed" | "sent" | null; /** Which version of our rules the family was first saved under. */ rules: number } & Finished;
 export type Family = Omit<FamilyRow, "doc" | "closed"> & { doc: Doc; closed: boolean };
 type Before = { id: string; number: number; doc: string; what: string; user_name: string; created_at: string };
 export type Message = { id: string; text: string; read_at: string | null; created_at: string };
 
-export const open = (r: FamilyRow): Family => ({ id: r.id, name: r.name, died: r.died, state: r.state, version: r.version, created_at: r.created_at, updated_at: r.updated_at, closed: !!r.closed, finished_at: r.finished_at, finished_as: r.finished_as, doc: readDoc(JSON.parse(r.doc)) });
+export const open = (r: FamilyRow): Family => ({ id: r.id, name: r.name, died: r.died, state: r.state, version: r.version, created_at: r.created_at, updated_at: r.updated_at, closed: !!r.closed, finished_at: r.finished_at, finished_as: r.finished_as, rules: r.rules, doc: readDoc(JSON.parse(r.doc)) });
 const columns = (doc: Doc) => ({ name: fullName(doc), died: doc.died, state: doc.state, doc: JSON.stringify(doc) });
 /** Why only an owner can delete a family. */
 export const why = (f: Pick<Family, "finished_as">) => (f.finished_as === "sent" ? "A claim for this family was marked as sent." : "This family was closed once.");
@@ -23,7 +24,7 @@ export function assertPast(ws: { id: string }, died: string) {
 }
 const NAME = "That family";
 
-export const addFamily = (data: Scoped, doc: Doc) => open(data.insert<FamilyRow>("family", columns(doc)));
+export const addFamily = (data: Scoped, doc: Doc) => open(data.insert<FamilyRow>("family", { ...columns(doc), rules: RULES }));
 export const getFamily = (data: Scoped, id: string) => open(data.get<FamilyRow>("family", id, NAME));
 export const listFamilies = (data: Scoped) => data.list<FamilyRow>("family", { desc: true, limit: 6000 }).map(open);
 

@@ -62,6 +62,24 @@ describe("Wisconsin, checked against the state's own manual", () => {
     expect(p.limits[0].counted).toBe(d(4400));
     expect(p.warnings.some((w) => w.text.includes("coroner"))).toBe(true);
   });
+  it("works to 12 months, and still sends it until the end of that month", () => {
+    const c = only("WI", "ssi", [line("services", 3000)], { died: "2027-01-08", buried: "2027-01-13" });
+    const at = (day: string) => { const f = state(c, day); return [f.deadline.date, !!f.deadline.safe, f.deadline.last, f.status]; };
+    expect(at("2027-01-14")).toEqual(["2028-01-08", true, "2028-01-31", "yes"]);
+    expect(at("2028-01-08")).toEqual(["2028-01-08", true, "2028-01-31", "yes"]);
+    expect(at("2028-01-09")).toEqual(["2028-01-31", false, "2028-01-31", "maybe"]);
+    expect(at("2028-02-01")).toEqual(["2028-01-31", false, "2028-01-31", "no"]);
+    expect(plan(c, "2027-01-14").steps.find((s) => s.id === "file-state")).toMatchObject({ by: "2028-01-08", safe: true });
+    expect(state({ ...c, died: "2027-01-31" }).deadline).toMatchObject({ date: "2028-01-31" }); // both papers give the same day
+  });
+  it("marks the sum as an estimate when it rests on counting VA's money, which the manual doesn't name", () => {
+    const bill = [line("services", 4715), line("plot", 900, "cemetery"), line("opening", 850, "cemetery")];
+    const p = plan(only("WI", "ebd", bill, { ...vet, ...widowed }), today), st = p.funds[0];
+    expect([st.low, st.estimate]).toEqual([d(718), true]);
+    expect(p.warnings.find((w) => w.text.includes("$718 is an estimate"))!.text).toContain("VA's plot money");
+    expect(state(only("WI", "ebd", bill)).estimate).toBe(false);
+    expect(state(only("WI", "ebd", [...bill, line("vault", 1000, "cemetery")], { ...vet, ...widowed })).estimate).toBe(false); // the full $1,000 either way
+  });
   it("a separate crematory has its own limit, a funeral home's own crematory does not", () => {
     expect(parts(only("WI", "ssi", [line("services", 4000), line("cremation", 900, "crematory")]))).toEqual([1500, 900]);
     expect(state(only("WI", "ssi", [line("services", 4000), line("cremation", 900, "funeral")])).low).toBe(0);
@@ -72,11 +90,24 @@ describe("Indiana, checked against the state's own manual", () => {
   const F = [d(1200), d(2500)] as const, C = [d(800), d(1000)] as const;
   it.each([["funeral 1", 5000, 2600, F, 1100], ["funeral 2", 2750, 2600, F, 150], ["funeral 3", 3200, 2500, F, 700], ["funeral 4", 2700, 1500, F, 1200], ["cemetery 1", 1200, 500, C, 700], ["cemetery 2", 1500, 300, C, 800]] as const)(
     "example %s", (_, bill, got, [max, free], want) => expect(indianaToday(d(bill), d(got), max, free)).toBe(d(want)));
-  it("a settled bill over $3,700 leaves nothing, though no limit is printed", () => {
-    expect(state(only("IN", "a", [line("services", 3700)])).low).toBe(d(1200));
-    const over = state(only("IN", "a", [line("services", 3701)]));
-    expect([over.low, over.high, over.claim]).toEqual([0, d(1200), d(1200)]);
-    expect(state(only("IN", "a", [line("services", 3801)])).high).toBe(0);
+  // The manual's own list: $2,500 and $1,000 from July 1, 2023, and $100 more on each July 1 until 2026.
+  it.each([["2024-06-30", 2500, 1000], ["2024-07-01", 2600, 1100], ["2025-06-30", 2600, 1100], ["2025-07-01", 2700, 1200], ["2026-06-29", 2700, 1200], ["2026-07-01", 2800, 1300], ["2027-08-01", 2800, 1300]] as const)("a death on %s leaves the first $%i and $%i alone", (died, f, g) => {
+    const on = (bill: number, more: number) => plan(only("IN", "a", [line("services", bill), line("opening", more, "cemetery")], { died }), died);
+    expect(on(3000, 1000).limits.map((l) => l.cap)).toEqual([d(f + 1200), d(g + 800)]);
+    const at = on(f + 1200, g + 800).funds.find((x) => x.id === "state")!, over = on(f + 1201, g + 801).funds.find((x) => x.id === "state")!;
+    expect([at.low, at.high, over.low, over.high]).toEqual([d(2000), d(2000), 0, 0]);
+  });
+  it("says so when July 1 falls between the death and today, and plans with the smaller", () => {
+    const c = only("IN", "a", [line("services", 3950)], { died: "2026-06-20" });
+    const before = plan(c, "2026-06-25"), after = plan(c, "2026-07-02");
+    expect([state(c).low, before.warnings.some((w) => /July 1/.test(w.text))]).toEqual([0, false]);
+    const f = after.funds.find((x) => x.id === "state")!;
+    expect([f.low, f.high]).toEqual([0, d(1200)]);
+    expect(after.warnings.find((w) => /July 1/.test(w.text))!.text).toContain("doesn't say whether the day of death or the day of the claim counts");
+  });
+  it("never says that the state's papers give two amounts", () => expect(JSON.stringify(plan(only("IN", "a", [line("services", 3900)]), today))).not.toMatch(/guide says|two figures/i));
+  it("never says a dollar over the limit costs everything", () => {
+    for (const bill of [3600, 3900]) { const m = plan(only("IN", "a", [line("services", bill)]), today).moves.find((x) => x.id === "near" || x.id === "cut")!; expect(m.text).toContain("a dollar off for every dollar received"); expect(m.text).not.toMatch(/One dollar past|comes back/); }
   });
   it("the vault is a cemetery cost and the headstone is no one's", () => {
     const p = plan(only("IN", "a", [line("services", 2000), line("vault", 700), line("marker", 900, "cemetery")]), today);
@@ -202,12 +233,17 @@ describe("The plan", () => {
     const c = only("WI", "ssi", [line("services", 4800)]), l = plan(c, today).limits[0];
     expect(curve(c, l, [d(4400), d(4500), d(4501)], today).map((p) => p.left / 100)).toEqual([2900, 3000, 4501]);
   });
-  it.each([["WI", "2027-11-30"], ["IN", "2027-02-08"], ["CO", "2027-11-10"], ["PA", "2026-12-10"], ["MA", "2027-05-10"]])("%s deadline", (s, date) => {
+  it.each([["WI", "2027-11-10"], ["IN", "2027-02-08"], ["CO", "2027-11-10"], ["PA", "2026-12-10"], ["MA", "2027-05-10"]])("%s deadline", (s, date) => {
     expect(state(only(s, "ssi", [])).deadline.date).toBe(date);
   });
   it("month ends", () => {
     expect(addMonths("2026-08-31", 6)).toBe("2027-02-28");
     expect(endOfMonthAfter("2027-02-15", 12)).toBe("2028-02-29");
+  });
+  it.each([["WI", "can't pay anyone back", "wi_brochure"], ["IN", "does not pay family members back", "in_page"], ["CO", "has not covered", "co_act"], ["PA", "not the family", "pa_page"], ["MA", "not the family", "ma_rule"]])("%s: the advice on paying says what that state's own paper says", (s, words, source) => {
+    const m = plan(only(s, states[s as "WI"].enrolled[0].id, [line("services", 1200)]), today).moves.find((x) => x.id === "dont-pay")!;
+    expect([m.source, m.text.includes(words)]).toEqual([source, true]);
+    expect(/lost/.test(m.text)).toBe(!["PA", "MA"].includes(s));
   });
   it("puts steps in the order of their dates, checks first", () => {
     const s = plan(only("PA", "ssi", [line("services", 1500)], { ...vet, ...widowed }), today).steps.map((x) => x.id);

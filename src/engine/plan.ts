@@ -103,8 +103,15 @@ function socialSecurity(c: Case, today: string): Fund {
   }, c);
 }
 
-export function stateDeadline(code: StateCode, c: Case): Deadline {
-  if (code === "WI") return { date: endOfMonthAfter(c.died, wi.months), text: "The state must have it by the end of the 12th month after the month of the death.", source: "wi_manual" };
+/** Wisconsin's brochure counts 12 months from the death. Its manual allows until the end of that month. We work to the earlier day, and once it has gone by, to the later one. */
+function wisconsinDeadline(died: string, today: string): Deadline {
+  const safe = addMonths(died, wi.months), last = endOfMonthAfter(died, wi.months);
+  if (safe === last) return { date: last, text: "The state must have the form by then, 12 months after the death.", source: "wi_brochure" };
+  if (today > safe) return { date: last, last, text: `The 12 months from the death ended on ${long(safe)}, but the state's manual allows until the end of that month. Send it at once. The state must have the form by then.`, source: "wi_manual" };
+  return { date: safe, safe: true, last, text: `The state's brochure says 12 months from the death, and its manual allows until ${long(last)}. The state must have the form by then.`, source: "wi_brochure" };
+}
+export function stateDeadline(code: StateCode, c: Case, today = c.died): Deadline {
+  if (code === "WI") return wisconsinDeadline(c.died, today);
   if (code === "IN") return { date: addDays(c.died, ind.days), text: "The state must have it within 90 days of the death.", source: "in_manual" };
   if (code === "CO") return { date: addMonths(c.died, co.years * 12), text: "Within one year of the death.", source: "co_county" };
   if (code === "PA") return { date: addDays(c.died, pa.days), text: "Ask before the burial. The form is due within 30 days of the death, or 15 days after VA or Social Security answers if you were waiting for them.", source: "pa_date" };
@@ -117,20 +124,21 @@ function stateFund(c: Case, federal: Fund[], today: string): { fund: Fund; sum: 
   const rule = states[c.state], source = mainSource[c.state];
   const amount = (id: FundId) => { const f = federal.find((x) => x.id === id); return f?.status === "yes" ? f.low : 0; };
   const fed: Federal = { burial: amount("va-burial"), plot: amount("va-plot"), transport: amount("va-transport"), ssa: amount("ssa"), ssaToSpouse: c.spouse === "same-home" || c.spouse === "apart" };
-  const s = stateSum(c.state, c, fed);
+  const s = stateSum(c.state, c, fed, today);
   const e = rule.enrolled.find((x) => x.id === c.enrolled);
   const why: Why[] = [], ask: string[] = [];
   let status: Status;
   if (e) { status = e.status; why.push({ text: e.why ?? rule.who, source }); if (e.status === "maybe") ask.push(`Which program were they on? ${rule.office.phone ? `Ask ${rule.office.name} on ${rule.office.phone}.` : "The county office can check."}`); }
   else if (c.enrolled === "none") { status = rule.none.status; why.push({ text: rule.none.why, source }); if (status === "maybe") ask.push(c.state === "WI" ? "Would they have qualified for Medicaid? The family can apply after the death." : "Did they leave enough to pay, and is a relative responsible for the cost?"); }
   else { status = "maybe"; ask.push("Were they on Medicaid, SSI or cash assistance when they died?"); why.push({ text: "This depends on the help they were getting on the day they died.", source }); }
-  const deadline = stateDeadline(c.state, c);
+  const deadline = stateDeadline(c.state, c, today);
   deadline.past = !!deadline.date && today > deadline.date;
+  if (c.state === "WI" && !deadline.past && deadline.last && !deadline.safe) { status = worst(status, "maybe"); why.unshift({ text: "More than 12 months have gone by since the death. The state's papers disagree on whether it still accepts the form this month.", source: "wi_brochure" }); ask.push(`Will the state still accept it? Ask ${rule.office.name} on ${rule.office.phone}.`); }
   if (deadline.past) {
     if (c.state === "PA") { status = worst(status, "maybe"); why.unshift({ text: "The 30 days have ended. Pennsylvania accepts a late form when there is a good reason or you were waiting for an answer about other money. Give the reason in writing.", source: "pa_date" }); }
     else { status = "no"; why.unshift({ text: `The time to claim ended on ${long(deadline.date!)}.`, source: deadline.source }); }
   }
-  const fund = finish({ id: "state", name: rule.program, status, listed: rule.listed, parts: s.parts, why: [...why, ...s.why], ask, paidTo: rule.paidTo, files: rule.files, deadline }, c);
+  const fund = finish({ id: "state", name: rule.program, status, listed: rule.listed, parts: s.parts, why: [...why, ...s.why], ask, paidTo: rule.paidTo, files: rule.files, deadline, estimate: s.estimate }, c);
   return { fund, sum: s };
 }
 
@@ -156,6 +164,17 @@ export function trimmed(c: Case, limit: Pick<Limit, "key">, amount: number): Cas
   return { ...c, lines: [...c.lines, { id: "trim", kind: provider === "cemetery" ? "opening" : "services", provider, amount: -amount }] };
 }
 
+/** Says no more than each state's own paper does. Pennsylvania's and Massachusetts's say who is paid, not what happens when a relative pays first. */
+function payLast(code: StateCode, aid: string, worth: number): Move {
+  const title = "Don't let anyone pay the whole bill yet", lost = `If a relative clears the bill first, its ${aid} is lost.`;
+  if (code === "WI") return { id: "dont-pay", worth, source: "wi_brochure", title, text: `Wisconsin pays only what is still owed. It can't pay anyone back for what is already paid. ${lost}` };
+  if (code === "IN") return { id: "dont-pay", worth, source: "in_page", title, text: `Indiana pays the funeral home and the cemetery. It does not pay family members back. ${lost}` };
+  if (code === "CO") return { id: "dont-pay", worth, source: "co_act", title, text: `Colorado pays only costs that other money has not covered. ${lost}` };
+  const ask = { id: "dont-pay", title: "Ask the state before anyone pays the whole bill" } as const;
+  if (code === "PA") return { ...ask, source: "pa_page", text: "Pennsylvania pays the funeral director, not the family. Ask the county assistance office before a relative clears the bill." };
+  return { ...ask, source: "ma_rule", text: "Massachusetts pays the funeral director, not the family. Ask the Central Burial Unit before a relative clears the bill." };
+}
+
 function movesFor(c: Case, today: string, now: ReturnType<typeof compute>): Move[] {
   const moves: Move[] = [];
   const st = now.st;
@@ -167,10 +186,10 @@ function movesFor(c: Case, today: string, now: ReturnType<typeof compute>): Move
       const gain = stateAid(trimmed(c, l, l.over)) - st.fund.low;
       if (gain > 0) moves.push({
         id: "cut", worth: gain, source: l.source, title: `Choose ${dollars(l.over)} less, and ${rule.name} pays ${dollars(gain)}`,
-        text: `${l.label}: ${dollars(l.counted)} now. At ${dollars(l.cap)} or less the state's payment comes back. The family would have ${dollars(l.over + gain)} less to find.${c.state === "WI" ? " A discount does not help, because Wisconsin counts the price before it. Something has to come off the order." : ""}`,
+        text: `${l.label}: ${dollars(l.counted)} now. ${c.state === "IN" ? `${l.sum}.` : `At ${dollars(l.cap)} or less the state's payment comes back.`} The family would have ${dollars(l.over + gain)} less to find.${c.state === "WI" ? " A discount does not help, because Wisconsin counts the price before it. Something has to come off the order." : ""}`,
       });
     } else if (l.room <= l.cap * 0.12 && st.fund.low > 0) moves.push({
-      id: "near", source: l.source, title: `Add no more than ${dollars(l.room)}`, text: `${l.label}: ${dollars(l.counted)}. One dollar past ${dollars(l.cap)} and ${rule.name} pays nothing for this part. Check with the family before anyone adds to the order.`,
+      id: "near", source: l.source, title: `Add no more than ${dollars(l.room)}`, text: `${l.label}: ${dollars(l.counted)}. ${c.state === "IN" ? `${l.sum}.` : `One dollar past ${dollars(l.cap)} and ${rule.name} pays nothing for this part.`} Check with the family before anyone adds to the order.`,
     });
   }
   if (c.state === "WI" && c.lines.some((l) => !l.required && l.kind !== "coroner" && (l.provider === "outside" || l.provider === "funeral") && ["vault", "opening"].includes(l.kind))) {
@@ -193,7 +212,7 @@ function movesFor(c: Case, today: string, now: ReturnType<typeof compute>): Move
     const both = stateAid(hopeful(c));
     if (alone > both) moves.push({ id: "overlap", source: "pa_counts", title: `Don't count on the full ${dollars(alone)}`, text: `Pennsylvania counts VA payments and the spouse's Social Security payment as money toward the bill. If those come through it pays ${dollars(both)}, not ${dollars(alone)}. Report them on the form, or the state asks for its money back.` });
   }
-  if (st.fund.low > 0) moves.push({ id: "dont-pay", worth: st.fund.low, source: mainSource[c.state], title: "Don't let anyone pay the whole bill yet", text: `${rule.name} pays only what is still owed. If a relative clears the bill first, ${dollars(st.fund.low)} is lost, and it can't be paid back to them.` });
+  if (st.fund.low > 0) moves.push(payLast(c.state, dollars(st.fund.low), st.fund.low));
   return moves;
 }
 
@@ -211,7 +230,7 @@ function stepsFor(c: Case, funds: Fund[], today: string): Step[] {
   if (live(by("ssa"))) steps.push({ id: "call-ssa", fund: "ssa", title: "Family calls Social Security", text: "800-772-1213. The family does this one. Have both Social Security numbers and the death certificate ready.", by: by("ssa")!.deadline.date, source: "ssa_who" });
   if (live(st) && isCovered(c.state)) {
     const r = states[c.state];
-    steps.push({ id: "file-state", fund: "state", title: `Send ${r.form} to ${r.name}`, text: "List every other payment on it, even those you are still waiting for. The state pays last.", by: st!.deadline.date, source: st!.deadline.source });
+    steps.push({ id: "file-state", fund: "state", title: `Send ${r.form} to ${r.name}`, text: `List every other payment on it, even those you are still waiting for. The state pays last.${c.state === "WI" ? ` ${st!.deadline.text}` : ""}`, by: st!.deadline.date, safe: st!.deadline.safe, source: st!.deadline.source });
   }
   return steps.map((s) => (s.by && s.by < today ? { ...s, text: `${s.text} This date has passed.` } : s)).sort((a, b) => Number(!!b.id.match(/^(ask|check|post)/)) - Number(!!a.id.match(/^(ask|check|post)/)) || (a.by ?? "9999").localeCompare(b.by ?? "9999"));
 }

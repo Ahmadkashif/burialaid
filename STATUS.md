@@ -1,6 +1,6 @@
 # Status
 
-Burialaid, first version. Checked December 31, 2026. Port 5206.
+Burialaid, first version. Checked January 2, 2027. Port 5206.
 
 ## Acceptance criteria
 
@@ -21,9 +21,9 @@ Burialaid, first version. Checked December 31, 2026. Port 5206.
 
 ## Measured
 
-On December 31, 2026:
+On December 31, 2026, unless a line says otherwise:
 
-- 192 unit and API tests pass. 18 browser runs pass (9 journeys, laptop and 360 px phone). Both counts are from January 1, 2027, with each workspace on its own time zone.
+- 216 unit and API tests and 18 browser runs (9 journeys, laptop and 360 px phone) passed on January 2, 2027, after the last change.
 - On December 31 a clean copy after `npm ci` also passed, with the 144 tests there were then and the 14 browser runs, with the real blank forms and without them.
 - Benchmark: 10 of 10 of the agencies' worked examples, against 7 of 10 for the leaflet's amounts. The rules were written from the same manuals, so this shows correct reading, not a caseworker's decision.
 - Lighthouse on a phone profile: accessibility 100, best practices 100, search 100. Performance over five runs each: home page 98, 93, 100, 80, 84 (median 93); Wisconsin fund page 95, 95, 80, 97, 85 (median 95). The machine was busy with other builds the whole time (load 21 to 29), which is why the runs spread. We have no figure from a quiet machine yet.
@@ -35,10 +35,19 @@ On December 31, 2026:
 
 - **Blank forms for Indiana, Colorado, Pennsylvania and Massachusetts.** Their sites refused us or we found no blank form. The claim sheet has the answers, and someone copies them onto the state's form.
 - **Rules read second-hand.** Pennsylvania and Massachusetts regulations were read at Cornell's Legal Information Institute, not the state's own site, which refused us. Compare them with the state's text before selling there.
-- **Two readings.** Indiana's manual and guide give different amounts, and Colorado's 2026 wording can be read two ways. We show both and plan with the smaller.
+- **Two readings.** Wisconsin's brochure counts 12 months from the death and its manual allows until the end of that month: we show the earlier day and name the other. Indiana's amounts rise on July 1, and its manual doesn't say whether the day of death or of the claim counts: when a July 1 lies between them we show both. Colorado's 2026 wording can be read two ways. We plan with the smaller each time.
+- **Wisconsin and VA's plot money.** We take it off Wisconsin's payment as money from another source. The manual doesn't name VA there, so that payment is marked as an estimate.
 - The federal regulations were read in the 2025 printed edition.
 - **VA's site is slow.** On December 31 its blank form took three minutes to download, and two earlier tries were cut off by our old, shorter limit. A print waits 15 seconds, then gives the claim sheet while the download goes on. Run `npm run forms` after installing.
 - Email, Stripe and the contact address are off until the owner sets them. Without them, mail waits in the outbox and the site offers only the free trial.
+
+## When to read each rule again
+
+| Rule | What we know | Look again |
+|---|---|---|
+| VA burial and plot | New amounts each October 1. Ours end on September 30, 2027 | October 1, 2027 |
+| Indiana, money left alone | Rose each July 1 from 2023 to 2026. The manual names no later rise | July 1, 2027 |
+| Wisconsin, Colorado, Pennsylvania, Massachusetts, Social Security | Fixed amounts. No yearly rise in the papers we read | Once a year, and when a law changes |
 
 ## Needed from the owner
 

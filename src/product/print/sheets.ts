@@ -1,6 +1,6 @@
 /** Our own printed pages: claim sheets, the itemized statement, the call sheet and the family's page. */
 import { openSteps } from "../steps.ts";
-import { dollars, long, type Plan, sourceOf, states, type StateCode } from "../../engine/index.ts";
+import { dollars, long, type Plan, sourceOf, states, type StateCode, until } from "../../engine/index.ts";
 import { type Doc, fullName, type Home, type Place } from "../doc.ts";
 import type { FormInfo, Private } from "../forms.ts";
 import { kindName, payerName, providerName, stateName, towardName } from "../words.ts";
@@ -42,7 +42,7 @@ export function claimSheet(p: Paper, d: Doc, home: Home, plan: Plan, priv: Priva
   p.row("Name", home.name); if (home.license || code === "MA") p.row("License number", home.license); p.row("Address", address(home)); p.row("Phone", [home.phone, home.fax && `fax ${home.fax}`].filter(Boolean).join(", ")); p.row("Email", home.email); p.row("Tax ID", home.taxId);
   if (d.lines.some((l) => l.provider === "cemetery")) place(p, "Cemetery", d.cemetery);
   if (d.lines.some((l) => l.provider === "crematory")) place(p, "Crematory", d.crematory);
-  p.head("Dates"); p.row("Funeral, burial or cremation", day(d.buried)); p.row("The state must have this by", fund.deadline.date ? `${long(fund.deadline.date)}. ${fund.deadline.text}` : fund.deadline.text);
+  p.head("Dates"); p.row("Funeral, burial or cremation", day(d.buried)); p.row("The state must have this by", fund.deadline.date ? `${until(fund.deadline.date, fund.deadline.safe)}. ${fund.deadline.text}` : fund.deadline.text);
   p.head("The bill"); billTable(p, d);
   p.head("Paid so far"); paidTable(p, d);
   p.head("What to ask for");
@@ -75,10 +75,10 @@ export function callSheet(p: Paper, d: Doc, plan: Plan) {
 export function familyPage(p: Paper, d: Doc, home: Home, plan: Plan) {
   p.title(`Help with paying for the funeral of ${fullName(d)}`, `From ${home.name || "your funeral home"}${home.phone ? `, ${home.phone}` : ""}. These are our best estimates. Each office makes its own decision.`);
   p.head("What each fund may pay");
-  for (const f of plan.funds.filter((x) => x.status !== "no")) { p.money(f.name, f.status === "maybe" ? "not sure yet" : dollars(f.low), true); p.write(`Paid to: ${f.paidTo.toLowerCase()}. ${f.deadline.date ? `Must be claimed by ${long(f.deadline.date)}.` : ""}`, { size: 9.5 }); }
+  for (const f of plan.funds.filter((x) => x.status !== "no")) { p.money(f.name, f.status === "maybe" ? "not sure yet" : dollars(f.low), true); p.write(`Paid to: ${f.paidTo.toLowerCase()}. ${f.deadline.date ? `Must be claimed by ${until(f.deadline.date, f.deadline.safe)}.` : ""}`, { size: 9.5 }); }
   p.rule(); p.money("The bill so far", dollars(plan.bill)); if (plan.paid + plan.discount) p.money("Already paid or taken off", dollars(plan.paid + plan.discount)); p.money("Left for the family to find", dollars(plan.left), true);
   p.head("What happens next");
-  for (const s of openSteps(plan, d)) { p.tick(`${s.title}${s.by ? `, by ${long(s.by)}` : ""}`); p.write(s.text, { x: 72, size: 9.5 }); }
+  for (const s of openSteps(plan, d)) { p.tick(`${s.title}${s.by ? `, by ${until(s.by, s.safe)}` : ""}`); p.write(s.text, { x: 72, size: 9.5 }); }
   p.head("Before anyone pays"); p.write("Please talk to us before anyone pays the bill or adds to the order. Some funds pay only what is still owed, and some pay nothing if the bill goes over their limit.");
 }
 
